@@ -40,6 +40,7 @@ on:
           - 'node'
           - 'netshoot'
           - 'new-api'
+          - 'openobserve'
         default: ''
 
 jobs:
@@ -202,6 +203,11 @@ jobs:
             repo: docker.io
             image: calciumion/new-api
             dest-image: new-api
+            multi-arch: system
+          - name: openobserve
+            repo: public.ecr.aws
+            image: zinclabs/openobserve-enterprise
+            dest-image: openobserve-enterprise
             multi-arch: system
     steps:
       - uses: actions/checkout@v4
