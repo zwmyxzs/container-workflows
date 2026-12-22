@@ -40,7 +40,7 @@ on:
           - 'node'
           - 'netshoot'
           - 'new-api'
-          - 'openobserve'
+          - 'openobserve-enterprise:'
         default: ''
 
 jobs:
