@@ -42,7 +42,17 @@ on:
           - 'new-api'
           - 'openobserve-enterprise:'
         default: ''
-
+      MULTI_ARCH:
+        description: 'Control what is copied if source-image refers to a multi-architecture image.'
+        type: choice
+        options:
+          - 'system'
+          - 'all'
+          - 'linux/amd64'
+          - 'linux/arm64'
+          - 'linux/amd64,linux/arm64'
+        default: 'system'
+  
 jobs:
   mirror:
     name: Mirror
@@ -63,7 +73,7 @@ jobs:
             repo: docker.io
             image: grafana/grafana
             dest-image: grafana
-            multi-arch: all
+            multi-arch: 'linux/amd64,linux/arm64'
           - name: grafana-image-renderer
             repo: docker.io
             image: grafana/grafana-image-renderer
