@@ -42,6 +42,16 @@ on:
           - 'new-api'
           - 'openobserve-enterprise:'
         default: ''
+      MULTI_ARCH:
+        description: 'Control what is copied if source-image refers to a multi-architecture image.'
+        type: choice
+        options:
+          - 'system'
+          - 'all'
+          - 'linux/amd64'
+          - 'linux/arm64'
+          - 'linux/amd64,linux/arm64'
+        default: 'system'
 
 jobs:
   mirror:
@@ -210,17 +220,20 @@ jobs:
             dest-image: openobserve-enterprise
             multi-arch: system
     steps:
-      - uses: actions/checkout@v4
-          
+      - uses: actions/checkout@v7
+        if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
+        
       - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
+        if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
         with:
           registry: docker.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_ACCESS_TOKEN }}
       
       - name: Log in to My AlibabaACR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
+        if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
         with:
           registry: ${{ secrets.ACR_SERVER }}
           username: ${{ secrets.ACR_USERNAME }}
