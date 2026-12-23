@@ -239,19 +239,86 @@ jobs:
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_ACCESS_TOKEN }}
 
-      - name: Set up skopeo environment         
-#        uses: balena-io-experimental/setup-skopeo-action@main
-        uses: warjiang/setup-skopeo@main
-        with:
-          version: latest
+#       - name: Set up skopeo environment         
+# #        uses: balena-io-experimental/setup-skopeo-action@main
+#         uses: warjiang/setup-skopeo@main
+#         with:
+#           version: latest
           
-      - name: 'Skopeo copy images to My AlibabaACR'
+#       - name: 'Skopeo copy images to My AlibabaACR'
+#         if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
+#         run: |
+#           skopeo --version
+#           for tag in $(cat ./images/${{ matrix.name }}); do
+#             skopeo copy --multi-arch ${{ matrix.multi-arch || 'system' }}  \
+#               docker://${{ matrix.repo }}/${{ matrix.image }}:$tag \
+#               docker://${{ secrets.ACR_SERVER }}/${{ secrets.ACR_REPOSITORY }}/${{ matrix.dest-image || matrix.image }}:$tag
+#           done
+          
+      - name: Query the latest Skopeo release version from GitHub
+        if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
+        env:
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          latest_tag="$(curl -fsSL \
+            -H "Authorization: Bearer ${GH_API_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/podman-container-tools/skopeo/releases/latest \
+            | jq -r '.tag_name // empty')"
+          if [ -z "${latest_tag}" ]; then
+            echo "::error::Failed to query latest Skopeo release tag from GitHub."
+            exit 1
+          fi
+          echo "Latest Skopeo release on GitHub: ${latest_tag}"
+          echo "SKOPEO_LATEST_RELEASE_TAG=${latest_tag}" >> "$GITHUB_ENV"
+          mkdir -p "${HOME}/.local/bin"
+          # Put the cached/built binary ahead of the runner's preinstalled /usr/bin/skopeo.
+          echo "${HOME}/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Skopeo binary
+        id: cache-skopeo
+        if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bin/skopeo
+          key: skopeo-go-${{ runner.os }}-${{ runner.arch }}-${{ env.SKOPEO_LATEST_RELEASE_TAG }}-v1
+
+      - name: Set up stable Go
+        if: ${{ (github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name) && steps.cache-skopeo.outputs.cache-hit != 'true' }}
+        uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          check-latest: true
+          cache: false
+
+      - name: Install Skopeo via go install
+        if: ${{ (github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name) && steps.cache-skopeo.outputs.cache-hit != 'true' }}
+        run: |
+          set -euo pipefail
+          go version
+          CGO_ENABLED=0 GOBIN="${HOME}/.local/bin" go install \
+            -trimpath \
+            -tags "containers_image_openpgp containers_image_ostree_stub exclude_graphdriver_btrfs exclude_graphdriver_devicemapper btrfs_noversion" \
+            "go.podman.io/skopeo/cmd/skopeo@${SKOPEO_LATEST_RELEASE_TAG}"
+
+      - name: 'Skopeo copy images to My Gitea'
         if: ${{ github.event.inputs.IMAGE_NAME == '' || github.event.inputs.IMAGE_NAME == matrix.name }}
         run: |
           skopeo --version
-          for tag in $(cat ./images/${{ matrix.name }}); do
-            skopeo copy --multi-arch ${{ matrix.multi-arch || 'system' }}  \
-              docker://${{ matrix.repo }}/${{ matrix.image }}:$tag \
-              docker://${{ secrets.ACR_SERVER }}/${{ secrets.ACR_REPOSITORY }}/${{ matrix.dest-image || matrix.image }}:$tag
-          done
           
+          # Check the value of MULTI_ARCH
+          MULTI_ARCH_VAL="${{ github.event.inputs.MULTI_ARCH || matrix.multi-arch || 'system' }}"
+          
+          # Determine whether to append additional parameters
+          EXTRA_ARGS=""
+          if [ "$MULTI_ARCH_VAL" != "all" ] && [ "$MULTI_ARCH_VAL" != "system" ]; then
+            EXTRA_ARGS="--strip-removed-platforms --remove-list-signatures"
+          fi
+          
+          for tag in $(cat ./images/${{ matrix.name }}); do
+            echo "${{ matrix.dest-image || matrix.image }}:$tag" / "$MULTI_ARCH_VAL"
+            skopeo copy --multi-arch "$MULTI_ARCH_VAL" $EXTRA_ARGS \
+              docker://${{ matrix.repo }}/${{ matrix.image }}:$tag \
+              docker://${{ secrets.GITEA_SERVER }}/${{ secrets.GITEA_REPOSITORY }}/${{ matrix.dest-image || matrix.image }}:$tag
+          done
