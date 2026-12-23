@@ -11,6 +11,7 @@ on:
         options:
           - ''
           - 'dotnet-sdk'
+          - 'alpine'
           - 'grafana'
           - 'grafana-image-renderer'
           - 'descheduler'
@@ -75,6 +76,11 @@ jobs:
             image: grafana/grafana
             dest-image: grafana
             multi-arch: 'linux/amd64,linux/arm64'
+          - name: alpine
+            repo: docker.io
+            image: alpine
+            dest-image: alpine
+            multi-arch: system
           - name: grafana-image-renderer
             repo: docker.io
             image: grafana/grafana-image-renderer
