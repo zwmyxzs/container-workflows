@@ -320,5 +320,5 @@ jobs:
             echo "${{ matrix.dest-image || matrix.image }}:$tag" / "$MULTI_ARCH_VAL"
             skopeo copy --multi-arch "$MULTI_ARCH_VAL" $EXTRA_ARGS \
               docker://${{ matrix.repo }}/${{ matrix.image }}:$tag \
-              docker://${{ secrets.GITEA_SERVER }}/${{ secrets.GITEA_REPOSITORY }}/${{ matrix.dest-image || matrix.image }}:$tag
+              docker://${{ secrets.ACR_SERVER }}/${{ secrets.ACR_REPOSITORY }}/${{ matrix.dest-image || matrix.image }}:$tag
           done
