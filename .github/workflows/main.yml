@@ -63,7 +63,7 @@ jobs:
             repo: docker.io
             image: grafana/grafana
             dest-image: grafana
-            multi-arch: system
+            multi-arch: 'linux/amd64,linux/arm64'
           - name: grafana-image-renderer
             repo: docker.io
             image: grafana/grafana-image-renderer
