@@ -34,6 +34,7 @@ on:
           - 'nexus3'
           - 'sonarqube'
           - 'nocobase'
+          - 'kkrepo'
           - 'kubernetes-event-exporter'
           - 'dex'
           - 'prometheus-config-reloader'
@@ -183,6 +184,11 @@ jobs:
             repo: docker.io
             image: nocobase/nocobase
             dest-image: nocobase
+            multi-arch: system
+          - name: kkrepo
+            repo: ghcr.io
+            image: klboke/kkrepo
+            dest-image: kkrepo
             multi-arch: system
           - name: kubernetes-event-exporter
             repo: ghcr.io
